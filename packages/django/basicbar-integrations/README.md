@@ -172,8 +172,15 @@ clean_html(
 )
 ```
 
-Verbotene Namen (aktive Inhalte wie `script`/`iframe`/Formularelemente/`svg`,
-Event-Handler `on…`, `style` und URL-tragende Attribute wie `href`/`src`)
-lösen einen `ValueError` aus; Link- und Bildregeln bleiben Sache des Pakets.
+Extras sind eine Positivliste: wählbar sind nur die inerten Tags in
+`SAFE_EXTRA_TAGS` (u. a. `u`, `s`, `sub`, `sup`, `h4`–`h6`, `span`, `blockquote`,
+Tabellen-Tags) und die Attribute in `SAFE_EXTRA_ATTRIBUTES` (`colspan`,
+`rowspan`, `scope`, `start`, `reversed`, `lang`, `dir`, `title`) sowie
+`data-…`-Attribute (`^data-[a-z0-9-]+$`). Jeder andere Name löst einen
+`ValueError` aus, ein falscher Typ (`str`/`bytes` statt Sammlung, Nicht-Mapping)
+einen `TypeError`. Insbesondere lassen sich `class`, `id`, `style` und
+URL-tragende Attribute (`href`, `src`, …) nicht freischalten; Link- und
+Bildregeln bleiben Sache des Pakets. `data-…`-Attribute sind nur so lange
+inert, wie der eigene Frontend-Code des Tools sie nicht unsicher auswertet.
 Editor und Darstellung des Tools müssen dieselben Formate anbieten, sonst
 werden gespeicherte Inhalte beim Bereinigen oder Anzeigen beschnitten.

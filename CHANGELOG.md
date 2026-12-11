@@ -13,9 +13,12 @@ Changelog ist die Upgrade-Anleitung für die Tools.
   `clean_html(html, extra_tags={"u", "sub"}, extra_attributes={"span": {"data-footnote"}})`.
   Das ist der Erweiterungspunkt für Tools, deren Editor mehr Formate anbietet
   als das gemeinsame Subset (Rule of Two: die Formate selbst bleiben im Tool).
-  Aktive Inhalte (`script`, `style`, `iframe`, Formularelemente, `svg` …),
-  Event-Handler, `style` und URL-tragende Attribute lassen sich darüber nicht
-  freischalten (`ValueError`); Link- und Bildregeln bleiben Sache des Pakets.
+  Wählbar sind nur inerte Formatierungs-Tags (`SAFE_EXTRA_TAGS`, z. B. `u`,
+  `s`, `sub`, `sup`, `h4`–`h6`, Tabellen, `span`, `blockquote`) und wenige
+  Attribute (`SAFE_EXTRA_ATTRIBUTES` wie `colspan`/`rowspan` sowie `data-…`).
+  Alles andere – aktive Inhalte, Event-Handler, `style`, `class`, `id`,
+  URL-tragende Attribute – löst `ValueError` aus; Link- und Bildregeln bleiben
+  Sache des Pakets.
 - Migration: keine; ohne die neuen Parameter verhält sich `clean_html` wie
   bisher.
 

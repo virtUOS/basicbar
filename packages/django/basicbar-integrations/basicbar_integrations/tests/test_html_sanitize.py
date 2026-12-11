@@ -154,3 +154,45 @@ class HtmlSanitizeTests(SimpleTestCase):
     def test_empty_input_with_extras_returns_empty_string(self):
         self.assertEqual(clean_html("", extra_tags={"u"}), "")
         self.assertEqual(clean_html(None, extra_tags={"u"}), "")
+
+    def test_extras_reject_names_outside_safe_set(self):
+        for tag in ("xmp", "plaintext", "noembed", "noframes", "video", "option", "marquee", "h1", "a2"):
+            with self.subTest(tag=tag), self.assertRaises(ValueError):
+                clean_html("<p>x</p>", extra_tags={tag})
+        for attr in ("rel", "ping", "cite", "class", "id", "name", "data", "data-", "data-X y"):
+            with self.subTest(attr=attr), self.assertRaises(ValueError):
+                clean_html("<p>x</p>", extra_attributes={"p": {attr}})
+
+    def test_extra_attributes_reject_unknown_tag_key(self):
+        with self.assertRaises(ValueError):
+            clean_html("<p>x</p>", extra_attributes={"video": {"title"}})
+
+    def test_extras_validated_even_for_empty_html(self):
+        with self.assertRaises(ValueError):
+            clean_html("", extra_tags={"script"})
+        with self.assertRaises(ValueError):
+            clean_html(None, extra_attributes={"a": {"rel"}})
+
+    def test_string_extras_raise_type_error(self):
+        with self.assertRaises(TypeError):
+            clean_html("<p>x</p>", extra_tags="u")
+        with self.assertRaises(TypeError):
+            clean_html("<p>x</p>", extra_attributes={"span": "data-x"})
+        with self.assertRaises(TypeError):
+            clean_html("<p>x</p>", extra_attributes="span")
+
+    def test_safe_table_attributes_can_be_enabled(self):
+        html = '<table><tbody><tr><td colspan="2">b</td></tr></tbody></table>'
+        self.assertEqual(
+            clean_html(html, extra_tags={"table", "tbody", "tr", "td"},
+                       extra_attributes={"td": {"colspan"}}),
+            html,
+        )
+
+    def test_module_allowlists_are_not_mutated_by_extras(self):
+        from basicbar_integrations import html_sanitize
+        tags_before = set(html_sanitize.ALLOWED_TAGS)
+        attrs_before = {k: set(v) for k, v in html_sanitize.ALLOWED_ATTRIBUTES.items()}
+        clean_html("<p>x</p>", extra_tags={"u"}, extra_attributes={"a": {"title"}})
+        self.assertEqual(set(html_sanitize.ALLOWED_TAGS), tags_before)
+        self.assertEqual({k: set(v) for k, v in html_sanitize.ALLOWED_ATTRIBUTES.items()}, attrs_before)
