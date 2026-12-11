@@ -10,7 +10,7 @@ Changelog ist die Upgrade-Anleitung für die Tools.
 ### basicbar-integrations (→ wird `integrations/v0.7.0`)
 
 - `html_sanitize.clean_html` nimmt je Aufruf zusätzliche Tags und Attribute an:
-  `clean_html(html, extra_tags={"u", "sub"}, extra_attributes={"span": {"data-footnote"}})`.
+  `clean_html(html, extra_tags={"u", "sub", "span"}, extra_attributes={"span": {"data-footnote"}})`.
   Das ist der Erweiterungspunkt für Tools, deren Editor mehr Formate anbietet
   als das gemeinsame Subset (Rule of Two: die Formate selbst bleiben im Tool).
   Wählbar sind nur inerte Formatierungs-Tags (`SAFE_EXTRA_TAGS`, z. B. `u`,

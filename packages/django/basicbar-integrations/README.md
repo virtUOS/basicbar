@@ -167,10 +167,13 @@ from basicbar_integrations.html_sanitize import clean_html
 
 clean_html(
     html,
-    extra_tags={"u", "sub", "sup"},
+    extra_tags={"u", "sub", "sup", "span"},
     extra_attributes={"span": {"data-footnote"}},
 )
 ```
+
+Ein Attribut wirkt nur an einem Tag, das selbst erlaubt ist: `span` muss in
+`extra_tags` stehen, damit `span[data-footnote]` erhalten bleibt.
 
 Extras sind eine Positivliste: wählbar sind nur die inerten Tags in
 `SAFE_EXTRA_TAGS` (u. a. `u`, `s`, `sub`, `sup`, `h4`–`h6`, `span`, `blockquote`,
