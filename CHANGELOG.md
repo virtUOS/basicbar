@@ -19,6 +19,23 @@ Changelog ist die Upgrade-Anleitung für die Tools.
 - Migration: keine; ohne die neuen Parameter verhält sich `clean_html` wie
   bisher.
 
+### @basicbar/ui (→ wird `ui/v0.13.0`)
+
+- `RichTextEditor` bekommt drei Erweiterungspunkte (Entry
+  `@basicbar/ui/rich-text-editor`): `extensions` (zusätzliche
+  TipTap-Erweiterungen, nach den eingebauten angehängt), `toolbarExtras`
+  (Render-Prop für zusätzliche Knöpfe in der Werkzeugleiste, dazu der Export
+  `RichTextToolbarButton`) und `headingLevels` (Ebenen des Werkzeugs
+  `heading`, Typ `RichTextHeadingLevel` = 2 | 3 | 4, Standard `[2, 3]`).
+  Die Formate selbst bleiben im Tool (Rule of Two); das Backend behält sie
+  über `clean_html(extra_tags=…)` ab `integrations/v0.7.0`.
+- Migration: keine; ohne die neuen Props verhält sich der Editor wie bisher.
+  Wer `extensions` nutzt, gleicht die `@tiptap/*`-Versionen des Tools an die
+  des Pakets an (`npm ls @tiptap/core` zeigt genau eine Version). Wer
+  `headingLevels` mit Ebene 4 nutzt, ergänzt den Übersetzungsschlüssel
+  `"Heading (smallest)"` (Vorschlag: „Überschrift (kleinste)") und lässt das
+  Backend `h4` behalten.
+
 ### basicbar-pdf (→ wird `pdf/v0.2.0`)
 
 - Theme: `PdfDocument(..., theme=PdfTheme(...))` setzt Schrift und Farben

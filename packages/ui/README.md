@@ -103,7 +103,7 @@ reduziert, das der Editor erzeugt (`p`, `strong`, `em`, `h2`, `h3`, `ul`,
 (`/media/…`) — der Editor fügt nur ein, was `onUploadImage` zurückgibt, ohne
 es zu validieren. Der Editor selbst bietet bewusst **nur** dieses Subset an:
 Unterstreichen/Durchgestrichen sind nicht registriert (TipTap-`underline`/
-`strike` explizit aus) und Links tragen kein `target`/`rel` (das Backend
+`strike` explizit aus; ein Tool kann sie über `extensions` selbst registrieren) und Links tragen kein `target`/`rel` (das Backend
 erzwingt `rel="noopener"` ohnehin) — eine Formatierung, die der Sanitizer
 später wieder entfernt, soll der Nutzer erst gar nicht setzen können.
 
@@ -116,6 +116,47 @@ volle Subset, z. B. nur Fett und Listen:
 ```tsx
 <RichTextEditor value={v} onChange={setV} tools={["bold", "bulletList", "orderedList"]} />
 ```
+
+**Formate ergänzen (Erweiterungspunkte):** Braucht ein Tool mehr Formate als
+das gemeinsame Subset (Tabellen, Tiefstellen, Fußnoten, eine dritte
+Überschriftenebene …), bleiben diese im Tool; das Paket bietet nur drei
+generische Erweiterungspunkte: `extensions` (zusätzliche TipTap-Erweiterungen,
+nach den eingebauten angehängt), `toolbarExtras` (Render-Prop für Knöpfe, nach
+den eingebauten, nur im editierbaren Zustand) und `headingLevels` (Ebenen des
+Werkzeugs `heading`, `2 | 3 | 4`, Standard `[2, 3]`). Für einheitliches
+Aussehen der Knöpfe gibt es `RichTextToolbarButton`:
+
+```tsx
+import Subscript from "@tiptap/extension-subscript";
+import Superscript from "@tiptap/extension-superscript";
+import { RichTextEditor, RichTextToolbarButton } from "@basicbar/ui/rich-text-editor";
+
+const EXTRA = [Subscript, Superscript];
+
+<RichTextEditor
+  value={v}
+  onChange={setV}
+  extensions={EXTRA}
+  toolbarExtras={(editor) => (
+    <RichTextToolbarButton
+      label="Tiefgestellt"
+      active={editor.isActive("subscript")}
+      onClick={() => editor.chain().focus().toggleSubscript().run()}
+    >
+      x₂
+    </RichTextToolbarButton>
+  )}
+  headingLevels={[2, 3, 4]}
+/>
+```
+
+Drei Hinweise: (1) Das Backend muss die erzeugten Tags behalten
+(`clean_html(extra_tags=…)`), und die Darstellung braucht passende Klassen
+(`richTextClass` erweitern). (2) Erweiterungen und Editor müssen dieselbe
+`@tiptap/core`-Kopie nutzen: die `@tiptap/*`-Versionen des Tools an die des
+Pakets angleichen und mit `npm ls @tiptap/core` prüfen, dass genau eine Version
+installiert ist. (3) `extensions` (und `headingLevels`) werden nur beim
+Erzeugen des Editors gelesen — die Liste stabil halten (modulweite Konstante).
 
 **Zugänglicher Name:** der Editor braucht immer entweder `ariaLabel` (kein
 sichtbares Label) oder `labelledBy` (Id eines bereits vorhandenen sichtbaren
@@ -314,7 +355,8 @@ Alle Strings des Pakets laufen über `t()` mit Englisch als Key (siehe
 seinem Katalog bereit. Fehlende Keys fallen auf den englischen Text zurück.
 
 - Rich-Text-Editor: `"Bold"`, `"Italic"`, `"Heading (large)"`,
-  `"Heading (small)"`, `"Bulleted list"`, `"Numbered list"`, `"Link"`,
+  `"Heading (small)"`, `"Heading (smallest)"` (nur bei `headingLevels` mit
+  Ebene 4), `"Bulleted list"`, `"Numbered list"`, `"Link"`,
   `"Enter URL"`, `"Insert image (or drag and drop)"`,
   `"Image upload failed"`, `"Image description (alt text)"`,
   `"Image description"`, `"Dismiss"`, `"OK"`, `"Cancel"`.

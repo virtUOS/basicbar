@@ -15,13 +15,14 @@ import Bold from "@tiptap/extension-bold";
 import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
-import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import { EditorContent, useEditor, type Editor, type Extensions } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import {
   Bold as BoldIcon,
   Captions,
   Heading2,
   Heading3,
+  Heading4,
   ImagePlus,
   Italic as ItalicIcon,
   Link as LinkIcon,
@@ -138,21 +139,44 @@ export interface RichTextEditorProps {
    *  lists can offer exactly that. Read once when the editor mounts. Images
    *  stay governed by `onUploadImage`. */
   tools?: readonly RichTextTool[];
+  /** Additional TipTap extensions (e.g. tables, sub/superscript), appended
+   *  after the built-in ones. Read only when the editor is created — pass a
+   *  stable, module-level constant. The extensions must be built against the
+   *  same `@tiptap/core` copy as this editor, and the backend must keep the
+   *  tags they produce (`clean_html(extra_tags=…)`). */
+  extensions?: Extensions;
+  /** Rendered after the built-in toolbar buttons, in editable state only.
+   *  Use `RichTextToolbarButton` for a consistent look. */
+  toolbarExtras?: (editor: Editor) => React.ReactNode;
+  /** Heading levels the `"heading"` tool offers; default `[2, 3]`. Only has
+   *  an effect when `tools` includes `"heading"`. Read once when the editor
+   *  mounts. */
+  headingLevels?: readonly RichTextHeadingLevel[];
 }
 
-function ToolbarButton({
-  active,
-  disabled,
-  label,
-  onClick,
-  children,
-}: {
+/** A heading level the `"heading"` tool can offer. */
+export type RichTextHeadingLevel = 2 | 3 | 4;
+
+const DEFAULT_HEADING_LEVELS: readonly RichTextHeadingLevel[] = [2, 3];
+
+const HEADING_ICONS = { 2: Heading2, 3: Heading3, 4: Heading4 } as const;
+
+export interface RichTextToolbarButtonProps {
   active?: boolean;
   disabled?: boolean;
   label: string;
   onClick: () => void;
   children: React.ReactNode;
-}) {
+}
+
+/** The editor's toolbar button, exported for use in `toolbarExtras`. */
+export function RichTextToolbarButton({
+  active,
+  disabled,
+  label,
+  onClick,
+  children,
+}: RichTextToolbarButtonProps) {
   return (
     <button
       type="button"
@@ -188,8 +212,12 @@ export function RichTextEditor({
   id,
   editable = true,
   tools = RICH_TEXT_TOOLS,
+  extensions,
+  toolbarExtras,
+  headingLevels = DEFAULT_HEADING_LEVELS,
 }: RichTextEditorProps) {
   const has = (tool: RichTextTool) => tools.includes(tool);
+  const levels = [...new Set(headingLevels)].sort((a, b) => a - b);
   const lists = has("bulletList") || has("orderedList");
   const { t } = useTranslation();
   const { dialog: promptDialog, prompt } = usePromptDialog();
@@ -324,7 +352,7 @@ export function RichTextEditor({
     editable,
     extensions: [
       StarterKit.configure({
-        heading: has("heading") ? { levels: [2, 3] } : false,
+        heading: has("heading") && levels.length > 0 ? { levels } : false,
         italic: has("italic") ? undefined : false,
         bulletList: has("bulletList") ? undefined : false,
         orderedList: has("orderedList") ? undefined : false,
@@ -360,6 +388,7 @@ export function RichTextEditor({
       // this instance has no onUploadImage (view-only fields, other tools'
       // legacy content, …) — only insertion is gated on onUploadImage.
       UploadImage,
+      ...(extensions ?? []),
     ],
     content: value,
     onUpdate: ({ editor }) => {
@@ -559,67 +588,69 @@ export function RichTextEditor({
         // scroller whose hidden buttons had no affordance.
         <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-800 px-2 py-1">
           {has("bold") && (
-            <ToolbarButton
+            <RichTextToolbarButton
               label={t("Bold")}
               active={editor.isActive("bold")}
               onClick={() => editor.chain().focus().toggleBold().run()}
             >
               <BoldIcon aria-hidden className="h-4 w-4" />
-            </ToolbarButton>
+            </RichTextToolbarButton>
           )}
           {has("italic") && (
-            <ToolbarButton
+            <RichTextToolbarButton
               label={t("Italic")}
               active={editor.isActive("italic")}
               onClick={() => editor.chain().focus().toggleItalic().run()}
             >
               <ItalicIcon aria-hidden className="h-4 w-4" />
-            </ToolbarButton>
+            </RichTextToolbarButton>
           )}
-          {has("heading") && (
-            <ToolbarButton
-              label={t("Heading (large)")}
-              active={editor.isActive("heading", { level: 2 })}
-              onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-            >
-              <Heading2 aria-hidden className="h-4 w-4" />
-            </ToolbarButton>
-          )}
-          {has("heading") && (
-            <ToolbarButton
-              label={t("Heading (small)")}
-              active={editor.isActive("heading", { level: 3 })}
-              onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
-            >
-              <Heading3 aria-hidden className="h-4 w-4" />
-            </ToolbarButton>
-          )}
+          {has("heading") &&
+            levels.map((level) => {
+              const HeadingIcon = HEADING_ICONS[level];
+              return (
+                <RichTextToolbarButton
+                  key={level}
+                  label={
+                    level === 2
+                      ? t("Heading (large)")
+                      : level === 3
+                        ? t("Heading (small)")
+                        : t("Heading (smallest)")
+                  }
+                  active={editor.isActive("heading", { level })}
+                  onClick={() => editor.chain().focus().toggleHeading({ level }).run()}
+                >
+                  <HeadingIcon aria-hidden className="h-4 w-4" />
+                </RichTextToolbarButton>
+              );
+            })}
           {has("bulletList") && (
-            <ToolbarButton
+            <RichTextToolbarButton
               label={t("Bulleted list")}
               active={editor.isActive("bulletList")}
               onClick={() => editor.chain().focus().toggleBulletList().run()}
             >
               <List aria-hidden className="h-4 w-4" />
-            </ToolbarButton>
+            </RichTextToolbarButton>
           )}
           {has("orderedList") && (
-            <ToolbarButton
+            <RichTextToolbarButton
               label={t("Numbered list")}
               active={editor.isActive("orderedList")}
               onClick={() => editor.chain().focus().toggleOrderedList().run()}
             >
               <ListOrdered aria-hidden className="h-4 w-4" />
-            </ToolbarButton>
+            </RichTextToolbarButton>
           )}
           {has("link") && (
-            <ToolbarButton
+            <RichTextToolbarButton
               label={t("Link")}
               active={editor.isActive("link")}
               onClick={() => void setLink()}
             >
               <LinkIcon aria-hidden className="h-4 w-4" />
-            </ToolbarButton>
+            </RichTextToolbarButton>
           )}
           {onUploadImage && (
             <label
@@ -641,14 +672,15 @@ export function RichTextEditor({
             </label>
           )}
           {onUploadImage && (
-            <ToolbarButton
+            <RichTextToolbarButton
               label={t("Image description")}
               disabled={!editor.isActive("image")}
               onClick={() => void setImageAlt()}
             >
               <Captions aria-hidden className="h-4 w-4" />
-            </ToolbarButton>
+            </RichTextToolbarButton>
           )}
+          {toolbarExtras?.(editor)}
         </div>
       )}
       {uploadError !== null && (
