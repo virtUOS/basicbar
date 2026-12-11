@@ -7,6 +7,18 @@ Changelog ist die Upgrade-Anleitung für die Tools.
 
 ## [Unreleased]
 
+### basicbar-integrations (→ wird `integrations/v0.7.0`)
+
+- `html_sanitize.clean_html` nimmt je Aufruf zusätzliche Tags und Attribute an:
+  `clean_html(html, extra_tags={"u", "sub"}, extra_attributes={"span": {"data-footnote"}})`.
+  Das ist der Erweiterungspunkt für Tools, deren Editor mehr Formate anbietet
+  als das gemeinsame Subset (Rule of Two: die Formate selbst bleiben im Tool).
+  Aktive Inhalte (`script`, `style`, `iframe`, Formularelemente, `svg` …),
+  Event-Handler, `style` und URL-tragende Attribute lassen sich darüber nicht
+  freischalten (`ValueError`); Link- und Bildregeln bleiben Sache des Pakets.
+- Migration: keine; ohne die neuen Parameter verhält sich `clean_html` wie
+  bisher.
+
 ### basicbar-pdf (→ wird `pdf/v0.2.0`)
 
 - Theme: `PdfDocument(..., theme=PdfTheme(...))` setzt Schrift und Farben

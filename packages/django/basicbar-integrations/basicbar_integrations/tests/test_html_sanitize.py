@@ -95,3 +95,62 @@ class HtmlSanitizeTests(SimpleTestCase):
 
     def test_clean_html_drops_img_src_with_encoded_control_char(self):
         self.assertNotIn("api", clean_html('<img src="/media/.&#9;./api/whoami/">'))
+
+    def test_extra_tags_are_kept_only_when_requested(self):
+        html = "<p>H<sub>2</sub>O <u>x</u></p>"
+        self.assertEqual(clean_html(html), "<p>H2O x</p>")
+        self.assertEqual(clean_html(html, extra_tags={"sub", "u"}), html)
+
+    def test_extra_tags_strip_unlisted_attributes(self):
+        html = '<table><tbody><tr><th>a</th><td colspan="2" style="x">b</td></tr></tbody></table>'
+        self.assertEqual(
+            clean_html(html, extra_tags={"table", "tbody", "tr", "th", "td"}),
+            "<table><tbody><tr><th>a</th><td>b</td></tr></tbody></table>",
+        )
+
+    def test_extra_attributes_per_tag(self):
+        html = '<p>x<span data-footnote="" class="c">note</span></p>'
+        self.assertEqual(
+            clean_html(html, extra_tags={"span"}, extra_attributes={"span": {"data-footnote"}}),
+            '<p>x<span data-footnote="">note</span></p>',
+        )
+
+    def test_extra_attributes_merge_with_base_attributes(self):
+        out = clean_html(
+            '<a href="https://example.org" title="t">x</a>', extra_attributes={"a": {"title"}}
+        )
+        self.assertIn('href="https://example.org"', out)
+        self.assertIn('title="t"', out)
+        self.assertIn('rel="noopener"', out)
+
+    def test_extras_accept_any_iterable_and_case(self):
+        self.assertEqual(clean_html("<p><u>x</u></p>", extra_tags=["U"]), "<p><u>x</u></p>")
+        self.assertEqual(
+            clean_html('<p><span data-x="1">x</span></p>', extra_tags=("span",),
+                       extra_attributes={"SPAN": ["DATA-X"]}),
+            '<p><span data-x="1">x</span></p>',
+        )
+
+    def test_extra_tags_rejects_active_content(self):
+        for tag in ("script", "style", "iframe", "object", "embed", "form", "input", "svg", "SCRIPT"):
+            with self.subTest(tag=tag), self.assertRaises(ValueError):
+                clean_html("<p>x</p>", extra_tags={tag})
+
+    def test_extra_attributes_rejects_handlers_and_urls(self):
+        for attr in ("onclick", "ONLOAD", "style", "href", "src", "srcdoc", "action", "formaction"):
+            with self.subTest(attr=attr), self.assertRaises(ValueError):
+                clean_html("<p>x</p>", extra_attributes={"p": {attr}})
+
+    def test_base_rules_still_apply_with_extras(self):
+        out = clean_html(
+            '<img src="https://evil/x.png"><a href="javascript:alert(1)">x</a><u onclick="y">z</u>',
+            extra_tags={"u"},
+        )
+        self.assertNotIn("evil", out)
+        self.assertNotIn("javascript", out)
+        self.assertNotIn("onclick", out)
+        self.assertIn("<u>z</u>", out)
+
+    def test_empty_input_with_extras_returns_empty_string(self):
+        self.assertEqual(clean_html("", extra_tags={"u"}), "")
+        self.assertEqual(clean_html(None, extra_tags={"u"}), "")

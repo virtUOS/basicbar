@@ -20,7 +20,8 @@ je ein Extra (siehe unten).
   zweiten Request und ohne Build-Varianten ein-/ausblendet.
 - `translation_sync` — Helfer für den Übersetzungs-Sync-Zustand pro Feld
   (`record_synced`, `stale_map`, `modeltranslation_values`, …).
-- `html_sanitize` — die eine HTML-Allowlist für Rich-Content (nh3-basiert).
+- `html_sanitize` — die eine HTML-Allowlist für Rich-Content (nh3-basiert);
+  erweiterbar je Aufruf, siehe „HTML-Allowlist erweitern“.
 - `metrics` — token-geschützter Prometheus-Endpunkt (`MetricsView` +
   `Gauges`); ohne `METRICS_TOKEN` antwortet er mit `404`.
 - `gitlab` — GitLab-Client (Extra `[gitlab]`): Projekt prüfen, Datei
@@ -155,3 +156,24 @@ issue = gitlab.create_issue(
 
 Alle Settings haben Defaults („aus“) — ein Tool ohne Konfiguration startet
 unverändert. Tests: `python runtests.py` (oder über die Repo-CI).
+
+## HTML-Allowlist erweitern
+
+`clean_html` kennt ein gemeinsames Format-Subset. Tools, deren Editor mehr
+anbietet, ergänzen je Aufruf Tags und Attribute:
+
+```python
+from basicbar_integrations.html_sanitize import clean_html
+
+clean_html(
+    html,
+    extra_tags={"u", "sub", "sup"},
+    extra_attributes={"span": {"data-footnote"}},
+)
+```
+
+Verbotene Namen (aktive Inhalte wie `script`/`iframe`/Formularelemente/`svg`,
+Event-Handler `on…`, `style` und URL-tragende Attribute wie `href`/`src`)
+lösen einen `ValueError` aus; Link- und Bildregeln bleiben Sache des Pakets.
+Editor und Darstellung des Tools müssen dieselben Formate anbieten, sonst
+werden gespeicherte Inhalte beim Bereinigen oder Anzeigen beschnitten.

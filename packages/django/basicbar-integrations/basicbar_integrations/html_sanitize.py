@@ -9,6 +9,10 @@ rendered server-side. The allowlist mirrors the formatting a basic editor
 offers: bold, italic, lists, links, headings (h2/h3) and images. Links may
 point anywhere (rel="noopener" is forced); images must come from the app's
 own /media/ storage.
+
+``clean_html`` accepts extra tags and attributes per call: that is the
+extension point for tools whose editor offers more formats than this shared
+subset. The deny-list of those extras and the URL rules stay with this package.
 """
 import posixpath
 from urllib.parse import unquote
@@ -78,14 +82,60 @@ def _attribute_filter(tag, attr, value):
     return value
 
 
-def clean_html(html):
-    """Sanitize rich HTML down to the supported formatting subset."""
+# Extras can never unlock active content, inline styles or URL-carrying
+# attributes (event handlers: every attribute starting with "on").
+FORBIDDEN_EXTRA_TAGS = frozenset({
+    "script", "style", "iframe", "object", "embed", "form", "input", "button",
+    "textarea", "select", "svg", "math", "base", "link", "meta", "template",
+    "noscript",
+})
+FORBIDDEN_EXTRA_ATTRIBUTES = frozenset({
+    "style", "href", "src", "srcset", "srcdoc", "action", "formaction",
+    "poster", "background", "xlink:href",
+})
+
+
+def _normalise_extras(extra_tags, extra_attributes):
+    """Lower-case and validate the extras; raise ``ValueError`` on a
+    forbidden name. Returns ``(tags, attributes)`` as sets / dict of sets."""
+    tags = {str(t).lower() for t in (extra_tags or ())}
+    for tag in sorted(tags & FORBIDDEN_EXTRA_TAGS):
+        raise ValueError(f"Tag not allowed as an extra: {tag!r}")
+    attributes = {}
+    for tag, attrs in (extra_attributes or {}).items():
+        tag = str(tag).lower()
+        names = {str(a).lower() for a in attrs}
+        for name in sorted(names):
+            if name in FORBIDDEN_EXTRA_ATTRIBUTES or name.startswith("on"):
+                raise ValueError(f"Attribute not allowed as an extra: {name!r}")
+        if tag in FORBIDDEN_EXTRA_TAGS:
+            raise ValueError(f"Tag not allowed as an extra: {tag!r}")
+        attributes.setdefault(tag, set()).update(names)
+    return tags, attributes
+
+
+def clean_html(html, *, extra_tags=(), extra_attributes=None):
+    """Sanitize rich HTML down to the supported formatting subset.
+
+    ``extra_tags`` (iterable of tag names) and ``extra_attributes``
+    (``{tag: iterable of attribute names}``) extend the allowlist for this
+    call. Names are lower-cased; forbidden ones (see ``FORBIDDEN_EXTRA_*``)
+    raise ``ValueError`` — validated first, even for empty ``html``.
+    """
+    tags, attributes = _normalise_extras(extra_tags, extra_attributes)
     if not html:
         return ""
+    allowed_tags = ALLOWED_TAGS
+    allowed_attributes = ALLOWED_ATTRIBUTES
+    if tags or attributes:
+        allowed_tags = ALLOWED_TAGS | tags
+        allowed_attributes = {t: set(a) for t, a in ALLOWED_ATTRIBUTES.items()}
+        for tag, names in attributes.items():
+            allowed_attributes.setdefault(tag, set()).update(names)
     return nh3.clean(
         html,
-        tags=ALLOWED_TAGS,
-        attributes=ALLOWED_ATTRIBUTES,
+        tags=allowed_tags,
+        attributes=allowed_attributes,
         url_schemes=ALLOWED_URL_SCHEMES,
         link_rel="noopener",
         attribute_filter=_attribute_filter,
