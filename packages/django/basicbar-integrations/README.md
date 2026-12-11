@@ -20,7 +20,8 @@ je ein Extra (siehe unten).
   zweiten Request und ohne Build-Varianten ein-/ausblendet.
 - `translation_sync` — Helfer für den Übersetzungs-Sync-Zustand pro Feld
   (`record_synced`, `stale_map`, `modeltranslation_values`, …).
-- `html_sanitize` — die eine HTML-Allowlist für Rich-Content (nh3-basiert).
+- `html_sanitize` — die eine HTML-Allowlist für Rich-Content (nh3-basiert);
+  erweiterbar je Aufruf, siehe „HTML-Allowlist erweitern“.
 - `metrics` — token-geschützter Prometheus-Endpunkt (`MetricsView` +
   `Gauges`); ohne `METRICS_TOKEN` antwortet er mit `404`.
 - `gitlab` — GitLab-Client (Extra `[gitlab]`): Projekt prüfen, Datei
@@ -155,3 +156,40 @@ issue = gitlab.create_issue(
 
 Alle Settings haben Defaults („aus“) — ein Tool ohne Konfiguration startet
 unverändert. Tests: `python runtests.py` (oder über die Repo-CI).
+
+## HTML-Allowlist erweitern
+
+`clean_html` kennt ein gemeinsames Format-Subset. Tools, deren Editor mehr
+anbietet, ergänzen je Aufruf Tags und Attribute:
+
+```python
+from basicbar_integrations.html_sanitize import clean_html
+
+clean_html(
+    html,
+    extra_tags={"u", "sub", "sup", "span"},
+    extra_attributes={"span": {"data-footnote"}},
+)
+```
+
+Ein Attribut wirkt nur an einem Tag, das selbst erlaubt ist: `span` muss in
+`extra_tags` stehen, damit `span[data-footnote]` erhalten bleibt.
+
+Extras sind eine Positivliste: wählbar sind nur die inerten Tags in
+`SAFE_EXTRA_TAGS` (u. a. `u`, `s`, `sub`, `sup`, `h4`–`h6`, `span`, `blockquote`,
+Tabellen-Tags) und die Attribute in `SAFE_EXTRA_ATTRIBUTES` (`colspan`,
+`rowspan`, `scope`, `start`, `reversed`, `lang`, `dir`, `title`) sowie
+`data-…`-Attribute (`data-[a-z0-9-]+`). Jeder andere Name löst einen
+`ValueError` aus, ein falscher Typ (`str`/`bytes` statt Sammlung, Nicht-Mapping)
+einen `TypeError`. Insbesondere lassen sich `class`, `id`, `style` und
+URL-tragende Attribute (`href`, `src`, …) nicht freischalten; Link- und
+Bildregeln bleiben Sache des Pakets. `data-…`-Attribute sind nur so lange
+inert, wie der eigene Frontend-Code des Tools sie nicht unsicher auswertet.
+Editor und Darstellung des Tools müssen dieselben Formate anbieten, sonst
+werden gespeicherte Inhalte beim Bereinigen oder Anzeigen beschnitten.
+
+Zwei Hinweise zu einzelnen Tags: Tabellen-Tags immer gemeinsam freischalten
+und dabei `table` einschließen — einzelne Tabellen-Tags ohne `table` entfernt
+der Parser beim nächsten Durchlauf wieder. `pre` ist nicht stabil bei
+führenden Zeilenumbrüchen (pro Durchlauf geht einer verloren); das hat keine
+Sicherheitsfolgen, wer `pre` freischaltet, sollte es aber wissen.

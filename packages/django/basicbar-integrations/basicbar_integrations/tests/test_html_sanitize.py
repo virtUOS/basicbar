@@ -95,3 +95,131 @@ class HtmlSanitizeTests(SimpleTestCase):
 
     def test_clean_html_drops_img_src_with_encoded_control_char(self):
         self.assertNotIn("api", clean_html('<img src="/media/.&#9;./api/whoami/">'))
+
+    def test_extra_tags_are_kept_only_when_requested(self):
+        html = "<p>H<sub>2</sub>O <u>x</u></p>"
+        self.assertEqual(clean_html(html), "<p>H2O x</p>")
+        self.assertEqual(clean_html(html, extra_tags={"sub", "u"}), html)
+
+    def test_extra_tags_strip_unlisted_attributes(self):
+        html = '<table><tbody><tr><th>a</th><td colspan="2" style="x">b</td></tr></tbody></table>'
+        self.assertEqual(
+            clean_html(html, extra_tags={"table", "tbody", "tr", "th", "td"}),
+            "<table><tbody><tr><th>a</th><td>b</td></tr></tbody></table>",
+        )
+
+    def test_extra_attributes_per_tag(self):
+        html = '<p>x<span data-footnote="" class="c">note</span></p>'
+        self.assertEqual(
+            clean_html(html, extra_tags={"span"}, extra_attributes={"span": {"data-footnote"}}),
+            '<p>x<span data-footnote="">note</span></p>',
+        )
+
+    def test_extra_attributes_merge_with_base_attributes(self):
+        out = clean_html(
+            '<a href="https://example.org" title="t">x</a>', extra_attributes={"a": {"title"}}
+        )
+        self.assertIn('href="https://example.org"', out)
+        self.assertIn('title="t"', out)
+        self.assertIn('rel="noopener"', out)
+
+    def test_extras_accept_any_iterable_and_case(self):
+        self.assertEqual(clean_html("<p><u>x</u></p>", extra_tags=["U"]), "<p><u>x</u></p>")
+        self.assertEqual(
+            clean_html('<p><span data-x="1">x</span></p>', extra_tags=("span",),
+                       extra_attributes={"SPAN": ["DATA-X"]}),
+            '<p><span data-x="1">x</span></p>',
+        )
+
+    def test_extra_tags_rejects_active_content(self):
+        for tag in ("script", "style", "iframe", "object", "embed", "form", "input", "svg", "SCRIPT"):
+            with self.subTest(tag=tag), self.assertRaises(ValueError):
+                clean_html("<p>x</p>", extra_tags={tag})
+
+    def test_extra_attributes_rejects_handlers_and_urls(self):
+        for attr in ("onclick", "ONLOAD", "style", "href", "src", "srcdoc", "action", "formaction"):
+            with self.subTest(attr=attr), self.assertRaises(ValueError):
+                clean_html("<p>x</p>", extra_attributes={"p": {attr}})
+
+    def test_base_rules_still_apply_with_extras(self):
+        out = clean_html(
+            '<img src="https://evil/x.png"><a href="javascript:alert(1)">x</a><u onclick="y">z</u>',
+            extra_tags={"u"},
+        )
+        self.assertNotIn("evil", out)
+        self.assertNotIn("javascript", out)
+        self.assertNotIn("onclick", out)
+        self.assertIn("<u>z</u>", out)
+
+    def test_empty_input_with_extras_returns_empty_string(self):
+        self.assertEqual(clean_html("", extra_tags={"u"}), "")
+        self.assertEqual(clean_html(None, extra_tags={"u"}), "")
+
+    def test_extras_reject_names_outside_safe_set(self):
+        for tag in ("xmp", "plaintext", "noembed", "noframes", "video", "option", "marquee", "h1", "a2"):
+            with self.subTest(tag=tag), self.assertRaises(ValueError):
+                clean_html("<p>x</p>", extra_tags={tag})
+        for attr in ("rel", "ping", "cite", "class", "id", "name", "data", "data-", "data-X y", "data-x\n", "*"):
+            with self.subTest(attr=attr), self.assertRaises(ValueError):
+                clean_html("<p>x</p>", extra_attributes={"p": {attr}})
+
+    def test_extra_attributes_reject_wildcard_tag_key(self):
+        with self.assertRaises(ValueError):
+            clean_html("<p>x</p>", extra_attributes={"*": {"title"}})
+
+    def test_every_safe_extra_combination_is_accepted_by_nh3(self):
+        from basicbar_integrations import html_sanitize
+        attrs = sorted(html_sanitize.SAFE_EXTRA_ATTRIBUTES) + ["data-x"]
+        tags = sorted(html_sanitize.ALLOWED_TAGS | html_sanitize.SAFE_EXTRA_TAGS)
+        attr_html = " ".join(f'{a}="1"' for a in attrs)
+        doc = "".join(f"<{t} {attr_html} onclick=\"x()\">x</{t}>" for t in tags)
+        out = clean_html(
+            doc,
+            extra_tags=html_sanitize.SAFE_EXTRA_TAGS,
+            extra_attributes={t: attrs for t in tags},
+        )
+        self.assertIsInstance(out, str)
+        self.assertNotIn("onclick", out)
+        self.assertNotIn("<script", out)
+        for tag in tags:
+            for attr in attrs:
+                with self.subTest(tag=tag, attr=attr):
+                    self.assertIsInstance(
+                        clean_html(f'<{tag} {attr}="1">x</{tag}>', extra_tags=html_sanitize.SAFE_EXTRA_TAGS,
+                                   extra_attributes={tag: {attr}}),
+                        str,
+                    )
+
+    def test_extra_attributes_reject_unknown_tag_key(self):
+        with self.assertRaises(ValueError):
+            clean_html("<p>x</p>", extra_attributes={"video": {"title"}})
+
+    def test_extras_validated_even_for_empty_html(self):
+        with self.assertRaises(ValueError):
+            clean_html("", extra_tags={"script"})
+        with self.assertRaises(ValueError):
+            clean_html(None, extra_attributes={"a": {"rel"}})
+
+    def test_string_extras_raise_type_error(self):
+        with self.assertRaises(TypeError):
+            clean_html("<p>x</p>", extra_tags="u")
+        with self.assertRaises(TypeError):
+            clean_html("<p>x</p>", extra_attributes={"span": "data-x"})
+        with self.assertRaises(TypeError):
+            clean_html("<p>x</p>", extra_attributes="span")
+
+    def test_safe_table_attributes_can_be_enabled(self):
+        html = '<table><tbody><tr><td colspan="2">b</td></tr></tbody></table>'
+        self.assertEqual(
+            clean_html(html, extra_tags={"table", "tbody", "tr", "td"},
+                       extra_attributes={"td": {"colspan"}}),
+            html,
+        )
+
+    def test_module_allowlists_are_not_mutated_by_extras(self):
+        from basicbar_integrations import html_sanitize
+        tags_before = set(html_sanitize.ALLOWED_TAGS)
+        attrs_before = {k: set(v) for k, v in html_sanitize.ALLOWED_ATTRIBUTES.items()}
+        clean_html("<p>x</p>", extra_tags={"u"}, extra_attributes={"a": {"title"}})
+        self.assertEqual(set(html_sanitize.ALLOWED_TAGS), tags_before)
+        self.assertEqual({k: set(v) for k, v in html_sanitize.ALLOWED_ATTRIBUTES.items()}, attrs_before)

@@ -7,6 +7,38 @@ Changelog ist die Upgrade-Anleitung für die Tools.
 
 ## [Unreleased]
 
+### basicbar-integrations (→ wird `integrations/v0.7.0`)
+
+- `html_sanitize.clean_html` nimmt je Aufruf zusätzliche Tags und Attribute an:
+  `clean_html(html, extra_tags={"u", "sub", "span"}, extra_attributes={"span": {"data-footnote"}})`.
+  Das ist der Erweiterungspunkt für Tools, deren Editor mehr Formate anbietet
+  als das gemeinsame Subset (Rule of Two: die Formate selbst bleiben im Tool).
+  Wählbar sind nur inerte Formatierungs-Tags (`SAFE_EXTRA_TAGS`, z. B. `u`,
+  `s`, `sub`, `sup`, `h4`–`h6`, Tabellen, `span`, `blockquote`) und wenige
+  Attribute (`SAFE_EXTRA_ATTRIBUTES` wie `colspan`/`rowspan` sowie `data-…`).
+  Alles andere – aktive Inhalte, Event-Handler, `style`, `class`, `id`,
+  URL-tragende Attribute – löst `ValueError` aus; Link- und Bildregeln bleiben
+  Sache des Pakets.
+- Migration: keine; ohne die neuen Parameter verhält sich `clean_html` wie
+  bisher.
+
+### @basicbar/ui (→ wird `ui/v0.13.0`)
+
+- `RichTextEditor` bekommt drei Erweiterungspunkte (Entry
+  `@basicbar/ui/rich-text-editor`): `extensions` (zusätzliche
+  TipTap-Erweiterungen, nach den eingebauten angehängt), `toolbarExtras`
+  (Render-Prop für zusätzliche Knöpfe in der Werkzeugleiste, dazu der Export
+  `RichTextToolbarButton`) und `headingLevels` (Ebenen des Werkzeugs
+  `heading`, Typ `RichTextHeadingLevel` = 2 | 3 | 4, Standard `[2, 3]`).
+  Die Formate selbst bleiben im Tool (Rule of Two); das Backend behält sie
+  über `clean_html(extra_tags=…)` ab `integrations/v0.7.0`.
+- Migration: keine; ohne die neuen Props verhält sich der Editor wie bisher.
+  Wer `extensions` nutzt, gleicht die `@tiptap/*`-Versionen des Tools an die
+  des Pakets an (`npm ls @tiptap/core` zeigt genau eine Version). Wer
+  `headingLevels` mit Ebene 4 nutzt, ergänzt den Übersetzungsschlüssel
+  `"Heading (smallest)"` (Vorschlag: „Überschrift (kleinste)") und lässt das
+  Backend `h4` behalten.
+
 ### basicbar-pdf (→ wird `pdf/v0.2.0`)
 
 - Theme: `PdfDocument(..., theme=PdfTheme(...))` setzt Schrift und Farben
