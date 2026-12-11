@@ -159,9 +159,36 @@ class HtmlSanitizeTests(SimpleTestCase):
         for tag in ("xmp", "plaintext", "noembed", "noframes", "video", "option", "marquee", "h1", "a2"):
             with self.subTest(tag=tag), self.assertRaises(ValueError):
                 clean_html("<p>x</p>", extra_tags={tag})
-        for attr in ("rel", "ping", "cite", "class", "id", "name", "data", "data-", "data-X y"):
+        for attr in ("rel", "ping", "cite", "class", "id", "name", "data", "data-", "data-X y", "data-x\n", "*"):
             with self.subTest(attr=attr), self.assertRaises(ValueError):
                 clean_html("<p>x</p>", extra_attributes={"p": {attr}})
+
+    def test_extra_attributes_reject_wildcard_tag_key(self):
+        with self.assertRaises(ValueError):
+            clean_html("<p>x</p>", extra_attributes={"*": {"title"}})
+
+    def test_every_safe_extra_combination_is_accepted_by_nh3(self):
+        from basicbar_integrations import html_sanitize
+        attrs = sorted(html_sanitize.SAFE_EXTRA_ATTRIBUTES) + ["data-x"]
+        tags = sorted(html_sanitize.ALLOWED_TAGS | html_sanitize.SAFE_EXTRA_TAGS)
+        attr_html = " ".join(f'{a}="1"' for a in attrs)
+        doc = "".join(f"<{t} {attr_html} onclick=\"x()\">x</{t}>" for t in tags)
+        out = clean_html(
+            doc,
+            extra_tags=html_sanitize.SAFE_EXTRA_TAGS,
+            extra_attributes={t: attrs for t in tags},
+        )
+        self.assertIsInstance(out, str)
+        self.assertNotIn("onclick", out)
+        self.assertNotIn("<script", out)
+        for tag in tags:
+            for attr in attrs:
+                with self.subTest(tag=tag, attr=attr):
+                    self.assertIsInstance(
+                        clean_html(f'<{tag} {attr}="1">x</{tag}>', extra_tags=html_sanitize.SAFE_EXTRA_TAGS,
+                                   extra_attributes={tag: {attr}}),
+                        str,
+                    )
 
     def test_extra_attributes_reject_unknown_tag_key(self):
         with self.assertRaises(ValueError):

@@ -176,7 +176,7 @@ Extras sind eine Positivliste: wählbar sind nur die inerten Tags in
 `SAFE_EXTRA_TAGS` (u. a. `u`, `s`, `sub`, `sup`, `h4`–`h6`, `span`, `blockquote`,
 Tabellen-Tags) und die Attribute in `SAFE_EXTRA_ATTRIBUTES` (`colspan`,
 `rowspan`, `scope`, `start`, `reversed`, `lang`, `dir`, `title`) sowie
-`data-…`-Attribute (`^data-[a-z0-9-]+$`). Jeder andere Name löst einen
+`data-…`-Attribute (`data-[a-z0-9-]+`). Jeder andere Name löst einen
 `ValueError` aus, ein falscher Typ (`str`/`bytes` statt Sammlung, Nicht-Mapping)
 einen `TypeError`. Insbesondere lassen sich `class`, `id`, `style` und
 URL-tragende Attribute (`href`, `src`, …) nicht freischalten; Link- und
@@ -184,3 +184,9 @@ Bildregeln bleiben Sache des Pakets. `data-…`-Attribute sind nur so lange
 inert, wie der eigene Frontend-Code des Tools sie nicht unsicher auswertet.
 Editor und Darstellung des Tools müssen dieselben Formate anbieten, sonst
 werden gespeicherte Inhalte beim Bereinigen oder Anzeigen beschnitten.
+
+Zwei Hinweise zu einzelnen Tags: Tabellen-Tags immer gemeinsam freischalten
+und dabei `table` einschließen — einzelne Tabellen-Tags ohne `table` entfernt
+der Parser beim nächsten Durchlauf wieder. `pre` ist nicht stabil bei
+führenden Zeilenumbrüchen (pro Durchlauf geht einer verloren); das hat keine
+Sicherheitsfolgen, wer `pre` freischaltet, sollte es aber wissen.

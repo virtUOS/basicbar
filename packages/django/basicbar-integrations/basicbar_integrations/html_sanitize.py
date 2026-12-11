@@ -99,7 +99,7 @@ SAFE_EXTRA_TAGS = frozenset({
 SAFE_EXTRA_ATTRIBUTES = frozenset({
     "colspan", "rowspan", "scope", "start", "reversed", "lang", "dir", "title",
 })
-_DATA_ATTRIBUTE = re.compile(r"^data-[a-z0-9-]+$")
+_DATA_ATTRIBUTE = re.compile(r"data-[a-z0-9-]+")
 
 
 def _names(value, what):
@@ -126,7 +126,7 @@ def _normalise_extras(extra_tags, extra_attributes):
         tag = str(tag).lower()
         names = _names(attrs, "extra_attributes values")
         for name in sorted(names):
-            if name not in SAFE_EXTRA_ATTRIBUTES and not _DATA_ATTRIBUTE.match(name):
+            if name not in SAFE_EXTRA_ATTRIBUTES and not _DATA_ATTRIBUTE.fullmatch(name):
                 raise ValueError(f"Attribute not allowed as an extra: {name!r}")
         if tag not in ALLOWED_TAGS and tag not in SAFE_EXTRA_TAGS:
             raise ValueError(f"Tag not allowed as an extra: {tag!r}")
@@ -143,7 +143,9 @@ def clean_html(html, *, extra_tags=(), extra_attributes=None):
     ``SAFE_EXTRA_ATTRIBUTES`` plus ``data-*`` attributes. Names are
     lower-cased; any other name raises ``ValueError``, a ``str``/``bytes``
     instead of a collection or a non-mapping raises ``TypeError``. Validated
-    first, even for empty ``html``.
+    first, even for empty ``html``. Attribute values of ``data-*`` (and the
+    other extra attributes) are not validated; they are inert only as long as
+    the tool's own frontend does not interpret them unsafely.
     """
     tags, attributes = _normalise_extras(extra_tags, extra_attributes)
     if not html:

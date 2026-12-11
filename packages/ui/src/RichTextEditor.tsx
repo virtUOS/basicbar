@@ -217,7 +217,9 @@ export function RichTextEditor({
   headingLevels = DEFAULT_HEADING_LEVELS,
 }: RichTextEditorProps) {
   const has = (tool: RichTextTool) => tools.includes(tool);
-  const levels = [...new Set(headingLevels)].sort((a, b) => a - b);
+  const levels = [...new Set(headingLevels)]
+    .filter((level) => level in HEADING_ICONS)
+    .sort((a, b) => a - b);
   const lists = has("bulletList") || has("orderedList");
   const { t } = useTranslation();
   const { dialog: promptDialog, prompt } = usePromptDialog();

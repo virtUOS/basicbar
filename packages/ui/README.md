@@ -103,9 +103,10 @@ reduziert, das der Editor erzeugt (`p`, `strong`, `em`, `h2`, `h3`, `ul`,
 (`/media/…`) — der Editor fügt nur ein, was `onUploadImage` zurückgibt, ohne
 es zu validieren. Der Editor selbst bietet bewusst **nur** dieses Subset an:
 Unterstreichen/Durchgestrichen sind nicht registriert (TipTap-`underline`/
-`strike` explizit aus; ein Tool kann sie über `extensions` selbst registrieren) und Links tragen kein `target`/`rel` (das Backend
-erzwingt `rel="noopener"` ohnehin) — eine Formatierung, die der Sanitizer
-später wieder entfernt, soll der Nutzer erst gar nicht setzen können.
+`strike` explizit aus; ein Tool kann sie über `extensions` selbst
+registrieren) und Links tragen kein `target`/`rel` (das Backend erzwingt
+`rel="noopener"` ohnehin) — eine Formatierung, die der Sanitizer später wieder
+entfernt, soll der Nutzer erst gar nicht setzen können.
 
 **Werkzeuge einschränken:** `tools` legt fest, welche Formatierung ein Feld
 anbietet (Standard: alle aus `RICH_TEXT_TOOLS`). Was fehlt, hat weder Knopf
